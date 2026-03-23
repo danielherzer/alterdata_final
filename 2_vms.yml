@@ -1,0 +1,248 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: apache
+  namespace: servicos
+spec:
+  running: true
+  template:
+    metadata:
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 256Mi
+        devices:
+          interfaces:
+          - name: pod
+            masquerade: {}
+      networks:
+      - name: pod
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            user: fedora
+            password: fedora
+            chpasswd: { expire: False }
+            ssh_pwauth: True
+            runcmd:
+              - [ sh, -c, "nohup python3 -m http.server 80 > /dev/null 2>&1 &" ]
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: mysql
+  namespace: servicos
+spec:
+  running: true
+  template:
+    metadata:
+      labels:
+        kubevirt.io/vm: mysql
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 512Mi
+        devices:
+          interfaces:
+          - name: default
+            masquerade: {}
+          disks:
+          - disk:
+              bus: virtio
+            name: rootdisk
+          - disk:
+              bus: virtio
+            name: cloudinit
+      networks:
+      - name: default
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            package_update: true
+            packages:
+              - community-mysql-server
+
+            # Criação do banco e tabela de exemplo
+            write_files:
+              - content: |
+                  CREATE DATABASE app_db;
+                  USE app_db;
+                  CREATE TABLE usuarios (
+                      id INT AUTO_INCREMENT PRIMARY KEY,
+                      nome VARCHAR(100),
+                      email VARCHAR(100)
+                  );
+                  INSERT INTO usuarios (nome, email) VALUES ('Daniel', 'daniel@exemplo.com'), ('Admin', 'admin@exemplo.com');
+                  CREATE USER 'user_app'@'%' IDENTIFIED BY 'SenhaForte123';
+                  GRANT ALL PRIVILEGES ON app_db.* TO 'user_app'@'%';
+                  FLUSH PRIVILEGES;
+                path: /tmp/setup.sql
+
+            runcmd:
+              - systemctl enable --now mysqld
+              - [ sh, -c, "mysql < /tmp/setup.sql" ]
+              # Abre a porta 3306 no firewall local da VM
+              - firewall-offline-cmd --add-port=3306/tcp
+              - systemctl restart firewalld
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: cliente-1-bd
+  namespace: cliente-1
+spec:
+  running: true
+  template:
+    metadata:
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 256Mi
+        devices:
+          interfaces:
+          - name: pod
+            masquerade: {}
+      networks:
+      - name: pod
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            user: fedora
+            password: fedora
+            chpasswd: { expire: False }
+            ssh_pwauth: True
+---              
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: cliente-1-front
+  namespace: cliente-1
+spec:
+  running: true
+  template:
+    metadata:
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 256Mi
+        devices:
+          interfaces:
+          - name: pod
+            masquerade: {}
+      networks:
+      - name: pod
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            user: fedora
+            password: fedora
+            chpasswd: { expire: False }
+            ssh_pwauth: True
+---          
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: cliente-2-bd
+  namespace: cliente-2
+spec:
+  running: true
+  template:
+    metadata:
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 256Mi
+        devices:
+          interfaces:
+          - name: pod
+            masquerade: {}
+      networks:
+      - name: pod
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            user: fedora
+            password: fedora
+            chpasswd: { expire: False }
+            ssh_pwauth: True
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: cliente-2-front
+  namespace: cliente-2
+spec:
+  running: true
+  template:
+    metadata:
+    spec:
+      domain:
+        cpu:
+          cores: 1
+        resources:
+          requests:
+            memory: 256Mi
+        devices:
+          interfaces:
+          - name: pod
+            masquerade: {}
+      networks:
+      - name: pod
+        pod: {}
+      volumes:
+      - name: rootdisk
+        containerDisk:
+          image: quay.io/containerdisks/fedora:latest
+      - name: cloudinit
+        cloudInitNoCloud:
+          userData: |
+            #cloud-config
+            user: fedora
+            password: fedora
+            chpasswd: { expire: False }
+            ssh_pwauth: True
